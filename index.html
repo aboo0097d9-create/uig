@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <title>خريطة بيشة — بإشراف الدوق MPI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body,html { height:100%; margin:0; font-family:"Tajawal", Arial, sans-serif; direction:rtl; }
+    #map { height:100%; }
+    .mpi-badge { position:absolute; left:12px; top:12px; font-size:13px; color:#000; opacity:0.28; font-weight:bold; pointer-events:none; }
+    .info-box { position:absolute; right:12px; top:12px; background: rgba(255,255,255,0.95); padding:8px 10px; border-radius:6px; font-size:13px; max-width:320px; box-shadow:0 2px 8px rgba(0,0,0,0.15); z-index:1000; }
+    .leaflet-popup-content { direction: rtl; text-align: right; }
+    img.map-photo { width:100%; height:auto; border-radius:6px; margin-top:6px; }
+    .small-meta { font-size:11px; color:#555; margin-top:4px; display:block; }
+    #toggle-theme { position:absolute; right:12px; bottom:12px; background:white; border:1px solid #999; border-radius:4px; padding:6px 8px; cursor:pointer; font-size:13px; z-index:1000; }
+    #search-container { position:absolute; right:12px; top:80px; z-index:1000; background:white; border-radius:6px; padding:6px; box-shadow:0 2px 6px rgba(0,0,0,0.2); }
+    #search-input { width:200px; padding:4px 6px; border-radius:4px; border:1px solid #999; font-size:13px; }
+    #locate-btn { margin-top:4px; padding:4px 6px; font-size:13px; border-radius:4px; border:1px solid #999; background:#2c7be5; color:white; cursor:pointer; width:100%; }
+  </style>
+</head>
+<body>
+  <div class="mpi-badge">MPI</div>
+  <div class="info-box">خريطة بيشة — مواقع تاريخية، أثرية وطبيعية. اضغط على أي علامة لعرض الوصف والصورة (إن وُجدت).</div>
+  
+  <div id="search-container">
+    <input type="text" id="search-input" placeholder="ابحث باسم الموقع...">
+    <button id="locate-btn">📍 موقعي الحالي</button>
+  </div>
+
+  <div id="map"></div>
+  <button id="toggle-theme">🌙 تبديل الوضع الليلي</button>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    var lightTiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'©️ OpenStreetMap' });
+    var darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom:19, attribution:'©️ OpenStreetMap, ©️ CARTO' });
+
+    var map = L.map('map', { layers: [lightTiles] }).setView([19.9850, 42.6197], 10);
+
+    var sites = [
+      { name:"سد الملك فهد", desc:"أضخم سد في جنوب المملكة، يغذي وادي بيشة بالمياه ويعد من أهم مرافقها الطبيعية والهندسية.", coords:[20.0500,42.6900], img:"https://upload.wikimedia.org/wikipedia/commons/8/8b/%D8%B3%D8%AF_%D9%88%D8%A7%D8%AF%D9%8A_%D8%A8%D9%8A%D8%B4%D8%A9.jpg" },
+      { name:"جبل الصايرة", desc:"جبل مهيب يطل على بيشة بحجارته البيضاء، مقصد لعشاق التنزه والتصوير.", coords:[19.9200,42.6400], img:"https://cdn.cnn.com/cnnarabic/2020/images/157617.jpg" },
+      { name:"موقع العبلاء الأثري", desc:"موقع تعدين قديم يحوي بقايا أفران وأدوات أثرية، دلالة على نشاط بشري قديم في المنطقة.", coords:[20.0833,42.7333], img:"https://saudipedia.com/saudipedia/uploads/images/2023/06/14/thumbs/400x400/59055.jpg" },
+      { name:"وادي بيشة", desc:"وادي غني بالمياه والمزارع الموسمية، ويحمل مشاهد طبيعية جذابة خاصة في مواسم الأمطار.", coords:[19.9300,42.6200], img:"https://saudipedia.com/saudipedia/uploads/images/2023/05/09/54052.jpg" },
+      { name:"مزارع النخيل في بيشة", desc:"سلاسل مزارع نخيل تنتشر حول المدينة وتعتبر مصدرًا زراعياً مهماً وتراثياً.", coords:[19.9950,42.6000], img:"https://vid.alarabiya.net/images/2018/07/22/7a6c47da-cc78-4ab0-83af-792b7b7bc053/7a6c47da-cc78-4ab0-83af-792b7b7bc053.jpg" },
+      { name:"قلعة بيشة", desc:"موقع لبقايا مبنى دفاعي أو سكني قديم في قلب المدينة القديمة.", coords:[19.9865,42.6220], img:"" },
+      { name:"السوق القديم (سوق التراث)", desc:"أزقة وأسواق قديمة كانت مركزاً للتبادل التجاري التقليدي.", coords:[19.9860,42.6205], img:"" },
+      { name:"عين الماء التاريخية", desc:"ينبوع استخدمته المجتمعات القديمة، نقطة حياة للمزارع والبادية.", coords:[19.9650,42.6250], img:"" },
+      { name:"تلّة أثرية (موقع دفن قديم)", desc:"تلّة تحتوي على بقايا دفن أثرية قديمة.", coords:[19.9540,42.6180], img:"" },
+      { name:"تشكيلات صخرية ملونة", desc:"تكوينات صخرية طبيعية ذات ألوان وتضاريس مميزة.", coords:[19.9450,42.6600], img:"" },
+      { name:"ممرات تسلق محلية", desc:"مواقع شعبية لتسلق الصخور والرياضات الخارجية.", coords:[19.9300,42.6350], img:"" },
+      { name:"منطقة الحصون الزراعية", desc:"مواقع قديمة لزراعة محلية مُحاطة بمبانٍ حجرية قديمة.", coords:[19.9720,42.5850], img:"" },
+      { name:"منطقة الدروب التاريخية", desc:"دروب قديمة كانت تربط القرى والمواقع، الآن أثر تاريخي.", coords:[19.9400,42.6100], img:"" },
+      { name:"مرتفعات مطلة", desc:"نقطة مرتفعة تطل على وادي بيشة وتستخدم كموقع مشاهدة وغروب.", coords:[20.0100,42.6500], img:"" },
+      { name:"منطقة تجمعات أثرية صغيرة", desc:"عدة مواقع صغيرة تحتوي شواهد أثرية متناثرة.", coords:[19.9755,42.6320], img:"" },
+      { name:"قرية تبالة التراثية", desc:"قرية تاريخية تضم نقوش صخرية وأطلال تعكس حياة القدماء.", coords:[19.9955,42.6150], img:"https://saudipedia.com/saudipedia/uploads/images/2025/05/05/196305.jpg" },
+      { name:"قرية نغيلة التراثية", desc:"قرية تراثية تحتوي متحف “أم فايز” ومزارع نخيل.", coords:[19.9600,42.6300], img:"https://pbs.twimg.com/media/EhlXAtgXgAUl88R.jpg" },
+      { name:"قصر شعلان", desc:"قصر تاريخي يعود إلى عهد الدولة السعودية الأولى.", coords:[19.9500,42.6150], img:"https://www.shmran.net/inf/wp-content/uploads/2023/01/35-24.jpg" },
+      { name:"طريق الفيل التجاري القديم", desc:"طريق قديم استخدم للتجارة والقوافل.", coords:[19.9600,42.6400], img:"https://www.alwatan.com.sa/uploads/images/2023/09/06/964304.jpg" },
+      { name:"وادي ترج", desc:"وادٍ غني بالمياه والمروج الموسمية، مناسب للتنزّه والتصوير.", coords:[19.9700,42.6700], img:"https://i.ytimg.com/vi/a6ktR5vu8x8/maxresdefault.jpg" },
+      { name:"تلّة أثرية ثانية", desc:"تلّة أثرية صغيرة تحتاج مسحًا أثريًا دقيقًا.", coords:[19.9550,42.6350], img:"" },
+      { name:"عين ماء صغيرة", desc:"ينبوع محلي يستخدم لري المزروعات التقليدية.", coords:[19.9655,42.6200], img:"" },
+      { name:"تلّة سومرية", desc:"موقع تاريخي يحتمل أن يكون أثر حضارة قديمة.", coords:[19.9800,42.6150], img:"" },
+      { name:"تشكيلات صخرية ثانية", desc:"تكوينات صخرية طبيعية ملونة.", coords:[19.9400,42.6550], img:"" },
+      { name:"ممر تسلق آخر", desc:"ممرات للتسلق في المنطقة.", coords:[19.9350,42.6300], img:"" },
+      { name:"حصن زراعي صغير", desc:"مبانٍ حجرية حول مزرعة تاريخية.", coords:[19.9705,42.5900], img:"" },
+      { name:"دروب تاريخية صغيرة", desc:"مسارات قديمة تربط مواقع أثرية.", coords:[19.9450,42.6120], img:"" },
+      { name:"مرتفعات مشاهدة ثانية", desc:"نقطة مشاهدة طبيعية أخرى على الوادي.", coords:[20.0050,42.6480], img:"" },
+      { name:"تجمعات أثرية صغيرة ثانية", desc:"عدة مواقع تحتوي شواهد أثرية متناثرة.", coords:[19.9750,42.6350], img:"" },
+      { name:"وادي بيشة (نسخة ثانية)", desc:"الوادي الرئيسي غني بالمياه والمزارع الموسمية.", coords:[19.9300,42.6200], img:"https://saudipedia.com/saudipedia/uploads/images/2023/05/09/54052.jpg" }
+    ];
+
+    var customIcon = L.icon({ iconUrl:'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png', iconSize:[25,41], iconAnchor:[12,41], popupAnchor:[1,-34] });
+
+    var markers = [];
+
+    function showMarkers(filterText="") {
+      markers.forEach(m=>map.removeLayer(m));
+      markers=[];
+      sites.forEach(function(s){
+        if(s.name.includes(filterText)){
+          var marker = L.marker(s.coords,{icon:customIcon}).addTo(map);
+          var imgHtml = s.img ? "<img class='map-photo' src='"+s.img+"' alt='"+s.name+"'>" : "<div class='small-meta'>لا توجد صورة متاحة حالياً.</div>";
+          var popupContent = "<b>"+s.name+"</b><br>"+s.desc+imgHtml+"<span class='small-meta'>إحداثيات: "+s.coords[0].toFixed(5)+", "+s.coords[1].toFixed(5)+"</span>";
+          marker.bindPopup(popupContent);
+          markers.push(marker);
+        }
+      });
+    }
+
+    showMarkers();
+
+    document.getElementById('search-input').addEventListener('input', function(){
+      showMarkers(this.value.trim());
+    });
+
+    document.getElementById('locate-btn').addEventListener('click', function(){
+      if(navigator.geolocation){
+        navigator.geolocation.getCurrentPosition(function(pos){
+          var lat=pos.coords.latitude, lon=pos.coords.longitude;
+          var userMarker = L.marker([lat,lon]).addTo(map).bindPopup("📍 موقعك الحالي").openPopup();
+          map.setView([lat,lon],14);
+          markers.push(userMarker);
+        }, function(){ alert("⚠️ لم يتم السماح بالوصول إلى الموقع."); });
+      }else{ alert("🚫 المتصفح لا يدعم تحديد الموقع."); }
+    });
+
+    var isDark=false;
+    document.getElementById('toggle-theme').onclick=function(){
+      if(isDark){ map.removeLayer(darkTiles); lightTiles.addTo(map); this.innerHTML='🌙 تبديل الوضع الليلي'; }
+      else{ map.removeLayer(lightTiles); darkTiles.addTo(map); this.innerHTML='☀️ تبديل الوضع النهاري'; }
+      isDark=!isDark;
+    };
+
+    // زر العودة إلى بيشة
+    L.control.returnToBisha = function(){
+      var control = L.control({position:'topright'});
+      control.onAdd = function(map){
+        var btn = L.DomUtil.create('button','');
+        btn.innerHTML = '← بيشة';
+        btn.style.padding='6px 8px';
+        btn.style.background='white';
+        btn.style.border='1px solid #999';
+        btn.style.borderRadius='4px';
+        btn.style.cursor='pointer';
+        btn.onclick=function(){ map.setView([19.9850,42.6197],10); };
+        return btn;
+      }
+      return control;
+    };
+    L.control.returnToBisha().addTo(map);
+
+  </script>
+</body>
+</html>
